@@ -10,9 +10,9 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "kv_namespaces": [
     // OAuth grants, tokens (hashed) and registered clients.
-    { "binding": "OAUTH_KV" },
+    { "binding": "OAUTH_KV", "id": "b41b3ad418cf42ffa6210f5325c06270" },
     // TeamSnap access/refresh tokens and short-lived pending sign-ins.
-    { "binding": "TEAMSNAP_KV" }
+    { "binding": "TEAMSNAP_KV", "id": "3cc7de66da154344b2c5b8926cc73be8" }
   ],
   "vars": {
     // The public origin of this Worker, no trailing slash. Tokens are bound to
