@@ -9,7 +9,7 @@ A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that co
 - **Safety rails on every write** — `preview: true` by default returns the payload without calling TeamSnap; destructive writes additionally require `confirm: true`; POST tools support an optional `idempotency_key`. See [Write Tools & Safety](#write-tools--safety).
 - **Localized event times** — events always returned in their own timezone; optional viewer-timezone field for travel
 - **Access-controlled** — OAuth 2.0 to TeamSnap; local tokens in an owner-only (`0600`) file; the AWS endpoint requires a bearer token on every request. See [Security](#security).
-- **Flexible Deployment** — Run locally or on AWS Lambda
+- **Flexible Deployment** — Run locally, on AWS Lambda, or on Cloudflare Workers
 
 ## Prerequisites
 
@@ -115,6 +115,10 @@ Then configure Claude Desktop to use the **wrapper**, giving it the endpoint and
 
 > **The API Gateway URL is public.** The bearer token is the only thing between the internet and your team's roster, parent contacts, and the ability to email the team as you. Treat it like a password, and redeploy with a new `MCP_AUTH_TOKEN` if it leaks.
 
+#### Option D: Cloudflare Workers (remote, OAuth sign-in)
+
+A remote MCP server you can add to Claude as a custom connector, usable from web and mobile as well as desktop. Clients sign in with OAuth and only one GitHub account is let through, so there is no shared token to manage. See [`worker/README.md`](worker/README.md) for setup.
+
 ### 3. Authenticate
 
 Tell Claude: **"Connect to TeamSnap"**
@@ -213,6 +217,13 @@ Local Deployment:
                               TeamSnap API
                                    |
                          localhost:8374 (OAuth callback)
+
+
+Cloudflare Workers Deployment:
+
+  MCP client --OAuth + HTTPS--> Worker (/mcp) --> TeamSnap API
+                                  |
+                                 KV (OAuth grants, TeamSnap tokens)
 
 
 AWS Deployment:
