@@ -24,31 +24,58 @@ later change from `main` to `deploy`, merge `main` into `deploy` and keep
 
 ## Pending
 
-1. **Redeploy the Worker from `deploy`.** The live Worker still runs the
-   pre-review build, which authorizes by GitHub username
-   (`ALLOWED_GITHUB_LOGIN`). The reviewed build authorizes by numeric id
-   (`ALLOWED_GITHUB_ID`).
+Updated 2026-12-02.
+
+Done since the first handoff:
+
+- The Worker was redeployed from `deploy` on 2026-12-01 (reviewed build,
+  authorization by numeric id). After removing and re-adding the connector,
+  `teamsnap_auth_status` and `teamsnap_list_teams` work; the TeamSnap link
+  survived.
+- A second adversarial review (two independent Claude reviewers, one per
+  branch) found no critical or high-severity defect. Its medium and low
+  findings are fixed in two fork PRs:
+  - #7 `review2-security-fixes` into `upstream-security-fixes`
+  - #8 `review2-cloudflare-worker` into `upstream-cloudflare-worker`
+- `mrelph/TeamSnapMCP` main was still at `29687b6` on 2026-12-02. Upstream
+  PRs #4 to #7 are open, unreviewed, and touch files PR 1 also changes.
+
+Still to do, in order:
+
+1. **Review and merge fork PRs #7 and #8.** Then merge
+   `upstream-security-fixes` into `upstream-cloudflare-worker` so the stacked
+   branch contains both sets of fixes, and rerun both test suites there.
+2. **Carry the fixes to `main` and `deploy`.** `main` should end with the same
+   tree as `upstream-cloudflare-worker`. Then merge `main` into `deploy`,
+   keeping `deploy`'s `worker/wrangler.jsonc`.
+3. **Redeploy the Worker from `deploy`** to pick up the second review's fixes
+   (concurrent refresh, POST-only `/mcp`, log redaction):
 
    ```sh
    git checkout deploy && git pull
    cd worker && npm install && npx wrangler deploy
    ```
 
-   Secrets are already set on the Worker and do not need re-seeding. If they
-   ever do: `scripts/seed-secrets.sh --op-item "op://homelab/TeamSnap MCP"`.
-   After deploying, check that the Claude connector still lists teams; a new
-   GitHub sign-in may be required.
-
-2. **Open the two upstream PRs** on `mrelph/TeamSnapMCP`, PR 1 first. The
-   title is the first line of each description file in this folder.
+   Run `npm install` in `aws/` too before the root tests, or two test files
+   fail to load. Secrets are already set on the Worker and do not need
+   re-seeding. If they ever do:
+   `scripts/seed-secrets.sh --op-item "op://homelab/TeamSnap MCP"`.
+4. **Open the two upstream PRs** on `mrelph/TeamSnapMCP`, PR 1 first, only
+   when the owner says so. The title is the first line of each description
+   file in this folder. The descriptions already describe the branches as
+   they will be after #7 and #8 merge.
    - PR 1: <https://github.com/mrelph/TeamSnapMCP/compare/main...hfenner:TeamSnapMCP:upstream-security-fixes?expand=1>
      with `upstream-pr-1-security.md`
    - PR 2: <https://github.com/mrelph/TeamSnapMCP/compare/main...hfenner:TeamSnapMCP:upstream-cloudflare-worker?expand=1>
      with `upstream-pr-2-cloudflare-worker.md`. It is stacked on PR 1, so its
      diff includes PR 1's commits until PR 1 merges.
 
-3. Optional: a second adversarial review of the fix commits (`eacd261`,
-   `c2e1756`) before opening the upstream PRs. Not done.
+Left open by the second review (documented, not fixed): a fresh
+`teamsnap-mcp-init` writes no env block; several fixes have no test that
+catches their removal; anonymous KV writes on `/oauth/register` and
+`/authorize`; small items in `seed-secrets.sh`; an unquoted numeric
+`ALLOWED_GITHUB_ID` is reported as missing; a non-form `POST /authorize`
+returns 500.
 
 ## Deployment
 
