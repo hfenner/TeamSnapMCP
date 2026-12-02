@@ -34,41 +34,45 @@ Done since the first handoff:
   survived.
 - A second adversarial review (two independent Claude reviewers, one per
   branch) found no critical or high-severity defect. Its medium and low
-  findings are fixed in two fork PRs:
+  findings were fixed in two fork PRs:
   - #7 `review2-security-fixes` into `upstream-security-fixes`
   - #8 `review2-cloudflare-worker` into `upstream-cloudflare-worker`
 - `mrelph/TeamSnapMCP` main was still at `29687b6` on 2026-12-02. Upstream
   PRs #4 to #7 are open, unreviewed, and touch files PR 1 also changes.
 
-Still to do, in order:
+- Fork PRs #7 to #12 are merged. `upstream-cloudflare-worker` contains both
+  sets of fixes, `main` has the same tree, and `deploy` differs from `main`
+  only in `worker/wrangler.jsonc` and these notes.
+- The Worker was redeployed from `deploy` (`a92c4cc`) on 2026-12-02, version
+  `09a353a5-dbd9-4d68-9cb5-6cd8865c91e4`, with the second review's fixes.
+  Checked live: landing page, OAuth metadata, 401 on `/mcp` without a token,
+  and `teamsnap_auth_status` / `teamsnap_list_teams` through the existing
+  connector grant (no reconnect needed). Not checked live: the token-refresh
+  path, log redaction in the Worker's logs, and the write tools.
 
-1. **Review and merge fork PRs #7 and #8.** Then merge
-   `upstream-security-fixes` into `upstream-cloudflare-worker` so the stacked
-   branch contains both sets of fixes, and rerun both test suites there.
-2. **Carry the fixes to `main` and `deploy`.** `main` should end with the same
-   tree as `upstream-cloudflare-worker`. Then merge `main` into `deploy`,
-   keeping `deploy`'s `worker/wrangler.jsonc`.
-3. **Redeploy the Worker from `deploy`** to pick up the second review's fixes
-   (concurrent refresh, POST-only `/mcp`, log redaction):
+Still to do:
 
-   ```sh
-   git checkout deploy && git pull
-   cd worker && npm install && npx wrangler deploy
-   ```
-
-   Run `npm install` in `aws/` too before the root tests, or two test files
-   fail to load. Secrets are already set on the Worker and do not need
-   re-seeding. If they ever do:
-   `scripts/seed-secrets.sh --op-item "op://homelab/TeamSnap MCP"`.
-4. **Open the two upstream PRs** on `mrelph/TeamSnapMCP`, PR 1 first, only
-   when the owner says so. The title is the first line of each description
-   file in this folder. The descriptions already describe the branches as
-   they will be after #7 and #8 merge.
+1. **Open the two upstream PRs** on `mrelph/TeamSnapMCP`, PR 1 first, only
+   when the owner says so. Nothing has been opened there. The title is the
+   first line of each description file in this folder.
    - PR 1: <https://github.com/mrelph/TeamSnapMCP/compare/main...hfenner:TeamSnapMCP:upstream-security-fixes?expand=1>
      with `upstream-pr-1-security.md`
    - PR 2: <https://github.com/mrelph/TeamSnapMCP/compare/main...hfenner:TeamSnapMCP:upstream-cloudflare-worker?expand=1>
      with `upstream-pr-2-cloudflare-worker.md`. It is stacked on PR 1, so its
-     diff includes PR 1's commits until PR 1 merges.
+     diff includes PR 1's commits until PR 1 merges. Whether to open it right
+     away or after PR 1 merges is the owner's call.
+
+To redeploy later:
+
+```sh
+git checkout deploy && git pull
+cd worker && npm install && npx wrangler deploy
+```
+
+Run `npm install` in `aws/` too before the root tests, or two test files
+fail to load. Secrets are already set on the Worker and do not need
+re-seeding. If they ever do:
+`scripts/seed-secrets.sh --op-item "op://homelab/TeamSnap MCP"`.
 
 Left open by the second review (documented, not fixed): a fresh
 `teamsnap-mcp-init` writes no env block; several fixes have no test that
@@ -89,8 +93,8 @@ returns 500.
   vault. 1Password is optional for the seeder, not required.
 - GitHub OAuth app and TeamSnap OAuth application both use callbacks on the
   Worker origin (`/callback/github`, `/callback/teamsnap`).
-- Verified working before the review fixes: GitHub sign-in, TeamSnap link,
-  `teamsnap_list_teams`.
+- Verified working on the current build: an existing GitHub grant and
+  TeamSnap link, `teamsnap_auth_status`, `teamsnap_list_teams`.
 
 ## Adversarial review (Codex)
 
@@ -119,7 +123,7 @@ Documented but not fixed (see `worker/README.md`):
 
 ## Verification at handoff
 
-Root `npm test`: 57 passing. `worker` `npm test`: 38 passing. `aws` type-check
+Root `npm test`: 74 passing. `worker` `npm test`: 46 passing. `aws` type-check
 clean. `wrangler deploy --dry-run` bundles.
 
 ## Things a new session cannot do for the owner

@@ -43,14 +43,14 @@ No behavior change for the local server or the Lambda; their existing tests are 
 
 ## Verification
 
-- **Deployed and used end to end once:** added to Claude as a custom connector, signed in through GitHub, linked to TeamSnap, and read live team data through the tools.
+- **Deployed and in use:** added to Claude as a custom connector, signed in through GitHub, linked to TeamSnap, and read live team data through the tools. The build in this PR, including both reviews' fixes, is the one deployed.
 - Two independent adversarial reviews were run. The first (OpenAI Codex) led to identity by id, per-request isolation, the refresh guard, the consent page policy, logging changes and the seeding script fixes. The second (Claude) found that the refresh guard failed the second of two concurrent refreshes, plus smaller items; the last commits fix those.
 - `worker`: `npm run typecheck` clean; `npm test` 46 passing, run inside workerd with GitHub and TeamSnap mocked. The main test goes from client registration through consent, the GitHub callback, token exchange, `tools/list`, linking TeamSnap and a `teamsnap_list_teams` call, and asserts that the raw KV value contains no token, email or secret.
 - Negative paths tested: no token, forged token, a different account holding the same username, a changed allowlist under an existing grant, a wrong PKCE verifier, a replayed authorization code, two overlapping requests through the `/mcp` handler, a logout or re-link during a token refresh, a second request refreshing the same token first, a refresh response with no access token, `GET` and `DELETE` on `/mcp`, Deny, an approval posted without the browser cookie, a GitHub callback in another browser, an unknown or replayed TeamSnap state, a hostile client name on the consent page, a wrong encryption key, a tampered or relocated ciphertext, a plaintext record planted in KV.
 - These tests were each run with their fix removed, and failed: handler-level isolation, the per-request allowlist check, the refresh guard and its concurrent-refresh handling, access-token validation, the POST-only rule and the consent page policy. The logging settings and the seeding script have no automated tests.
-- Root: `npm run build` clean, `npm test` 57 passing; `aws` type-check clean.
+- Root: `npm run build` clean, `npm test` 74 passing; `aws` type-check clean.
 
-**Not tested:** the build with the first review's fixes was deployed and used (sign-in, an existing TeamSnap link, live reads); the second review's fixes have not been deployed. How TeamSnap treats two refreshes of the same refresh token is not known, so both outcomes are mocked. The write tools have not been exercised against the live TeamSnap API from the Worker. `seed-secrets.sh` was tested with stand-in `op` and `wrangler` commands, and has been run once against a real Cloudflare account.
+**Not tested:** the token-refresh changes have not been exercised against live TeamSnap; after the final deploy I checked the landing page, the OAuth metadata, a 401 on `/mcp` without a token, and live reads through an existing grant and TeamSnap link. I have not read the Worker's logs to confirm query strings are stripped. How TeamSnap treats two refreshes of the same refresh token is not known, so both outcomes are mocked. The write tools have not been exercised against the live TeamSnap API from the Worker. `seed-secrets.sh` was tested with stand-in `op` and `wrangler` commands, and has been run once against a real Cloudflare account.
 
 ## Known limits
 
