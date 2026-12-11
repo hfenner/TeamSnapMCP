@@ -173,8 +173,8 @@ A browser window will open for OAuth login. Once you authorize, you're connected
 | `teamsnap_create_tracked_item` | Create a snack/volunteer/carpool tracked item (preview by default) | `team_id`, `name` |
 | `teamsnap_assign_tracked_item` | Assign a tracked item to a member (preview by default) | `tracked_item_id`, `member_id` |
 | `teamsnap_create_event` | Create a new event (preview by default) | `team_id`, `name`, `start_date` |
-| `teamsnap_update_event` | Update or cancel an event; confirm required for cancel | `event_id`, `patch` |
-| `teamsnap_send_team_message` | Post an in-app team message (preview by default) | `team_id`, `body` |
+| `teamsnap_update_event` | Update or cancel an event (one occurrence of a repeating series by default); confirm required for cancel | `event_id`, `patch`, `repeating_include?` |
+| `teamsnap_send_team_message` | Reply on a team message board topic (not Team Chat; preview by default) | `team_id`, `forum_topic_id`, `body` |
 | `teamsnap_send_announcement` | Send an email/alert broadcast; confirm required to send | `team_id`, `channel`, `subject`, `body` |
 
 ### Availability Status Codes

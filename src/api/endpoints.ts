@@ -52,6 +52,7 @@ export const ENDPOINTS = {
   teamStatistics: "/team_statistics/search",
   forumTopics: "/forum_topics/search",
   forumPosts: "/forum_posts/search",
+  forumPostsBase: "/forum_posts",
   customFields: "/custom_fields/search",
   customData: "/custom_data/search",
 } as const;
