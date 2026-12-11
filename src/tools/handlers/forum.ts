@@ -56,7 +56,8 @@ export async function handleGetForumPosts(args: ToolArgs): Promise<CallToolResul
       id: p.id,
       author_id: p.member_id ?? null,
       created_at: localizeTime((p.created_at as string | null) ?? null, null, null, { viewerTZ }),
-      body: p.body ?? null,
+      // TeamSnap names a forum post's text `message`; keep `body` as a fallback.
+      body: p.message ?? p.body ?? null,
     }));
     return success({ topic_id: topicId, count: items.length, posts: items });
   } catch (err) {

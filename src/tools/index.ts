@@ -313,7 +313,7 @@ export const tools: Tool[] = [
   {
     name: "teamsnap_update_event",
     description:
-      "Update an existing event via a patch object. Non-destructive fields (name, start_date, location_id, duration_in_minutes, notes, uniform, opponent_id, minutes_to_arrive_early) update freely. Setting is_canceled: true requires confirm: true because it notifies the team.",
+      "Update an existing event via a patch object. Non-destructive fields (name, start_date, location_id, duration_in_minutes, notes, uniform, opponent_id, minutes_to_arrive_early) update freely. Setting is_canceled: true requires confirm: true because it notifies the team. For one occurrence of a repeating event, the change applies to that occurrence only unless repeating_include says otherwise.",
     inputSchema: {
       type: "object" as const,
       properties: {
@@ -325,6 +325,12 @@ export const tools: Tool[] = [
         },
         preview: { type: "boolean", description: "If true (default), return the payload without patching" },
         confirm: { type: "boolean", description: "Required when patch.is_canceled is true" },
+        repeating_include: {
+          type: "string",
+          enum: ["none", "future", "all"],
+          description:
+            "For an event in a repeating series: none (default) changes only this occurrence, future changes this and later occurrences, all changes the whole series. Ignored for one-off events.",
+        },
       },
       required: ["event_id", "patch"],
     },
@@ -332,16 +338,17 @@ export const tools: Tool[] = [
   {
     name: "teamsnap_send_team_message",
     description:
-      "Post an in-app message to the team's message board. No emails or push notifications are sent. Preview by default.",
+      "Post a reply to a topic on the team's message board (forum), as you. Use teamsnap_get_forum_topics to find the topic id. This is not TeamSnap ONE Team Chat, which TeamSnap's API does not expose. Preview by default.",
     inputSchema: {
       type: "object" as const,
       properties: {
         team_id: { type: "string" },
+        forum_topic_id: { type: "string", description: "The message board topic to reply in" },
         body: { type: "string", description: "Message body" },
         idempotency_key: { type: "string", description: "Optional 60s dedup key" },
         preview: { type: "boolean", description: "If true (default), return the payload without posting" },
       },
-      required: ["team_id", "body"],
+      required: ["team_id", "forum_topic_id", "body"],
     },
   },
   {

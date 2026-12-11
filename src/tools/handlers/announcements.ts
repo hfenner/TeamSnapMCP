@@ -72,22 +72,28 @@ export async function handleGetAnnouncements(args: ToolArgs): Promise<CallToolRe
   }
 }
 
+/**
+ * Posts to the team's message board (a forum topic). TeamSnap's v3 `messages`
+ * collection is each member's inbox copy of broadcast emails and alerts, not a
+ * board anyone can post to, and TeamSnap ONE Team Chat has no public API.
+ */
 export async function handleSendTeamMessage(args: ToolArgs): Promise<CallToolResult> {
   const teamId = requireString(args, "team_id");
+  const topicId = requireString(args, "forum_topic_id");
   const body = requireString(args, "body");
   const idempotencyKey = typeof args.idempotency_key === "string" ? args.idempotency_key : undefined;
   const preview = args.preview !== false;
 
-  const fields: Record<string, unknown> = {
-    team_id: teamId,
-    message: body,
-  };
-
   if (preview) {
     return success({
       preview: true,
-      would_post: "messages",
-      template: buildTemplate(fields).template,
+      would_post: ENDPOINTS.forumPostsBase.replace(/^\//, ""),
+      template: buildTemplate({
+        forum_topic_id: topicId,
+        member_id: "(your member record on this team, looked up when posting)",
+        message: body,
+      }).template,
+      note: "Posts a reply on the team's message board. This is not TeamSnap ONE Team Chat, which TeamSnap's API does not expose.",
     });
   }
 
@@ -100,18 +106,31 @@ export async function handleSendTeamMessage(args: ToolArgs): Promise<CallToolRes
 
   try {
     const core = teamsnapClient.getCore();
-    const created = await core.write("POST", ENDPOINTS.messagesBase, fields);
+    const me = await teamsnapClient.getMe();
+    const myMembers = await core.searchMany(
+      `${ENDPOINTS.members}?team_id=${encodeURIComponent(teamId)}&user_id=${encodeURIComponent(String(me.id))}`
+    );
+    const member = myMembers.find((m) => String(m.team_id ?? teamId) === String(teamId)) ?? myMembers[0];
+    if (!member?.id) {
+      return error(`You don't have a member record on team ${teamId}, so TeamSnap won't accept a post there.`);
+    }
+    const fields: Record<string, unknown> = {
+      forum_topic_id: topicId,
+      member_id: member.id,
+      message: body,
+    };
+    const created = await core.write("POST", ENDPOINTS.forumPostsBase, fields);
     const result = {
       id: created.id,
-      team_id: created.team_id,
-      sender_id: created.member_id ?? created.sender_id ?? null,
+      forum_topic_id: created.forum_topic_id ?? topicId,
+      author_id: created.member_id ?? member.id,
       body: created.message ?? created.body ?? body,
       sent_at: created.created_at ?? null,
     };
     storeIdempotency(idempotencyKey, result);
     return success(result);
   } catch (err) {
-    return error(`Failed to send team message: ${err instanceof Error ? err.message : "Unknown error"}`);
+    return error(`Failed to post team message: ${err instanceof Error ? err.message : "Unknown error"}`);
   }
 }
 
