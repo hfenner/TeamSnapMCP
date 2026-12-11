@@ -211,6 +211,21 @@ const EVENT_PATCH_ALLOWED = [
   "minutes_to_arrive_early",
 ] as const;
 
+const REPEATING_INCLUDE_VALUES = ["none", "future", "all"] as const;
+type RepeatingInclude = (typeof REPEATING_INCLUDE_VALUES)[number];
+
+/**
+ * True when TeamSnap reports the event as one occurrence of a repeating series.
+ * TeamSnap needs `repeating_include` on writes to such an event; without it the
+ * API has answered with a 500.
+ */
+function isRepeatingEvent(event: Record<string, unknown> | null): boolean {
+  if (!event) return false;
+  if (typeof event.repeating_uuid === "string" && event.repeating_uuid.length > 0) return true;
+  const type = event.repeating_type;
+  return typeof type === "string" && type.length > 0 && type.toLowerCase() !== "none";
+}
+
 export async function handleUpdateEvent(args: ToolArgs): Promise<CallToolResult> {
   const eventId = requireString(args, "event_id");
   const patchArg = args.patch;
@@ -229,6 +244,25 @@ export async function handleUpdateEvent(args: ToolArgs): Promise<CallToolResult>
     return error(`patch contains unsupported fields: ${unknown.join(", ")}. Allowed: ${EVENT_PATCH_ALLOWED.join(", ")}`);
   }
 
+  let requestedInclude: RepeatingInclude | undefined;
+  if (args.repeating_include !== undefined) {
+    if (
+      typeof args.repeating_include !== "string" ||
+      !(REPEATING_INCLUDE_VALUES as readonly string[]).includes(args.repeating_include)
+    ) {
+      return error(`repeating_include must be one of: ${REPEATING_INCLUDE_VALUES.join(", ")}`);
+    }
+    requestedInclude = args.repeating_include as RepeatingInclude;
+  }
+  const scopeNote =
+    "If this event is part of a repeating series, the change applies to " +
+    (requestedInclude === "future"
+      ? "this and all later occurrences"
+      : requestedInclude === "all"
+        ? "every occurrence in the series"
+        : "this occurrence only") +
+    ` (repeating_include: ${requestedInclude ?? "none"}).`;
+
   const cancelling = patch.is_canceled === true;
   if (!preview && cancelling) {
     const check = requireConfirm(args);
@@ -237,6 +271,7 @@ export async function handleUpdateEvent(args: ToolArgs): Promise<CallToolResult>
         preview: true,
         would_patch: `events/${eventId}`,
         with: patch,
+        series_scope: scopeNote,
         warning: "Cancelling this event notifies the team.",
         blocked: check.reason,
       });
@@ -248,6 +283,7 @@ export async function handleUpdateEvent(args: ToolArgs): Promise<CallToolResult>
       preview: true,
       would_patch: `events/${eventId}`,
       with: patch,
+      series_scope: scopeNote,
       warning: cancelling ? "Cancelling this event notifies the team. Pass confirm: true to send." : undefined,
     });
   }
@@ -256,7 +292,18 @@ export async function handleUpdateEvent(args: ToolArgs): Promise<CallToolResult>
 
   try {
     const core = teamsnapClient.getCore();
-    const updated = await core.write("PATCH", ENDPOINTS.eventById(eventId), patch);
+    // Look the event up first: an occurrence of a repeating series must carry
+    // repeating_include, and defaulting to "none" keeps a one-date change from
+    // rewriting the whole series.
+    const existing = await teamsnapClient.getEvent(eventId).catch(() => null);
+    const fields: Record<string, unknown> = { ...patch };
+    if (isRepeatingEvent(existing)) {
+      fields.repeating_include = requestedInclude ?? "none";
+    } else if (requestedInclude && !existing) {
+      // Couldn't confirm either way; pass through what the caller asked for.
+      fields.repeating_include = requestedInclude;
+    }
+    const updated = await core.write("PATCH", ENDPOINTS.eventById(eventId), fields);
     const picked = pickEventFields(updated);
     const viewerTZ = getViewerTZ();
     const localized = localizeEventTimes(picked as EventLike, { viewerTZ });
